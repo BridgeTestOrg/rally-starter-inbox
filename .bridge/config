@@ -1,0 +1,25 @@
+# Bridge API repository MCP manifest (secret-free, machine-agnostic).
+#
+# You may commit this file or leave it uncommitted. A committed copy is inherited
+# by every git worktree; when it is not committed, the start-tickets launcher fills
+# it into each new worktree from this checkout. Worktree provisioning reads it to
+# decide which Bridge API MCP registrations to write. Do not add credentials,
+# connection URLs, or machine-specific paths here — those are resolved at runtime.
+#
+# Teammates: this file does not connect your editor. Run
+# "npx -y @bridge_gpt/mcp-server install" once in this folder.
+
+repo_name = "rally-starter-inbox"
+
+[[mcp]]
+target = "bapi"
+
+# Optional: declare additional (Tier-2) MCP targets here. Each non-bapi target
+# names the real command/args to launch and the credential-store bundle that
+# supplies its secrets — never the secrets themselves. Uncomment and adapt:
+#
+# [[mcp]]
+# target = "sfcc"
+# command = "npx"
+# args = ["-y", "@salesforce/b2c-dx-mcp"]
+# secret_bundle = "sfcc:YOUR_SANDBOX_ID"
