@@ -18,7 +18,7 @@ pub mod stats;
 // pub mod webhooks;
 
 // Event processing (RIN-4) uncomments the next line.
-// pub mod drain;
+pub mod drain;
 
 /// Shared request state, built once from [`ServeConfig`]. Holds no cache.
 /// Deliberately has no `Debug`: it holds secrets.

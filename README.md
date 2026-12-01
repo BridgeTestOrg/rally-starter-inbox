@@ -108,7 +108,47 @@ Not implemented yet.
 
 ## Processing events (drain)
 
-Not implemented yet.
+```bash
+RALLY_DB_PATH=./rally.db rally-inbox drain [--limit N]
+```
+
+`drain` is a one-shot command: it processes up to `N` stored, unprocessed
+events (default `100`; `N` must be a whole number of at least `1`), prints one
+line of JSON and exits. It has no loop or timer. Run it by hand or from an
+outside scheduler (for example cron).
+
+Settings: `RALLY_DB_PATH` (required) and `RALLY_NOW` (optional RFC 3339
+instant, used as the processed time). Events are taken in the order they were
+received. `booking.created` and `booking.cancelled` add one to that city's
+count for the **UTC** date of the event's `occurredAt` (the machine's time
+zone never matters); any other type is marked ignored and counts nothing.
+
+On success it prints, and exits `0`:
+
+```json
+{"processed":5,"ignored":1,"remaining":0}
+```
+
+`processed` includes the `ignored` events, so this line means four counted and
+one ignored. `remaining` is the number of unprocessed events left, measured
+inside the run's own transaction. Key order and whitespace may vary.
+
+On failure it prints one of these and exits `1`:
+
+- `{"error":"config_error"}`: `RALLY_DB_PATH` is missing or `RALLY_NOW` is
+  invalid.
+- `{"error":"database_error"}`: the database could not be opened, read or
+  written, including a run that waited longer than the 5000 ms busy timeout
+  for another run's lock.
+- `{"error":"invalid_stored_event"}`: a stored event has an `occurredAt` that
+  is not a valid RFC 3339 instant.
+
+An invalid `--limit` (for example `0` or `abc`) is a usage error: exit `2`,
+nothing on stdout, nothing processed.
+
+Each run is one SQLite `BEGIN IMMEDIATE` transaction, so a failed run keeps
+nothing and its events are processed by a later run. Overlapping runs wait for
+each other; an event is never counted twice and never lost.
 
 ## Test
 
