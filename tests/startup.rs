@@ -190,10 +190,29 @@ fn drain_without_db_path_is_a_config_error() {
 fn drain_with_an_unopenable_database_is_a_database_error() {
     let dir = TempDir::new().unwrap();
     let path = dir.path().join("missing-parent").join("rally.db");
-    let (code, stdout, _) = run_bin(&["drain"], &[("RALLY_DB_PATH", path.to_str().unwrap())]);
+    let (code, stdout, stderr) =
+        run_bin(&["drain"], &[("RALLY_DB_PATH", path.to_str().unwrap())]);
     assert_eq!(code, Some(1));
     assert_eq!(stdout, "{\"error\":\"database_error\"}\n");
+    assert!(!stderr.contains(path.to_str().unwrap()), "stderr leaked the path: {stderr}");
     assert!(!dir.path().join("missing-parent").exists());
+}
+
+#[test]
+fn serve_with_an_unopenable_database_exits_one_without_the_path() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("missing-parent").join("rally.db");
+    let (code, stderr) = wait_exit(spawn_serve(&[
+        ("PORT", "0"),
+        ("RALLY_DB_PATH", path.to_str().unwrap()),
+        ("RALLY_ADMIN_TOKEN", ADMIN),
+        ("RALLY_WEBHOOK_SECRET", SECRET),
+    ]));
+    assert_eq!(code, Some(1));
+    assert!(stderr.contains("RALLY_DB_PATH"), "stderr: {stderr}");
+    for value in [ADMIN, SECRET, path.to_str().unwrap()] {
+        assert!(!stderr.contains(value), "stderr leaked a setting value: {stderr}");
+    }
 }
 
 #[test]

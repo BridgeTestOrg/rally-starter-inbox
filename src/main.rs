@@ -40,7 +40,10 @@ fn run_serve() -> ExitCode {
         }
     };
     if let Err(err) = db::init(&config.db_path) {
-        eprintln!("serve: database initialization failed: {err}");
+        eprintln!(
+            "serve: database initialization failed: {}",
+            db::describe_error(&err, &config.db_path)
+        );
         return ExitCode::FAILURE;
     }
     let port = config.port;
@@ -57,7 +60,7 @@ fn run_serve() -> ExitCode {
         let listener = match tokio::net::TcpListener::bind(("0.0.0.0", port)).await {
             Ok(listener) => listener,
             Err(err) => {
-                eprintln!("serve: could not listen on port {port}: {err}");
+                eprintln!("serve: could not listen on PORT: {err}");
                 return ExitCode::FAILURE;
             }
         };
@@ -84,7 +87,10 @@ fn run_drain(limit: u32) -> ExitCode {
     };
     if let Err(err) = db::init(&config.db_path) {
         println!(r#"{{"error":"database_error"}}"#);
-        eprintln!("drain: database initialization failed: {err}");
+        eprintln!(
+            "drain: database initialization failed: {}",
+            db::describe_error(&err, &config.db_path)
+        );
         return ExitCode::FAILURE;
     }
     not_implemented()

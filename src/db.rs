@@ -137,6 +137,19 @@ pub fn init(path: &Path) -> rusqlite::Result<()> {
     tx.commit()
 }
 
+/// Describes a database error for logs without the database path, which
+/// SQLite includes when a file cannot be opened. The path is a setting
+/// value (`RALLY_DB_PATH`), and settings are never printed.
+pub fn describe_error(err: &rusqlite::Error, path: &Path) -> String {
+    let message = err.to_string();
+    let path = path.to_string_lossy();
+    if path.is_empty() {
+        message
+    } else {
+        message.replace(path.as_ref(), "<RALLY_DB_PATH>")
+    }
+}
+
 fn failure(message: String) -> rusqlite::Error {
     rusqlite::Error::SqliteFailure(ffi::Error::new(ffi::SQLITE_ERROR), Some(message))
 }

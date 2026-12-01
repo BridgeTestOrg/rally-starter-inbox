@@ -70,7 +70,10 @@ pub async fn daily(
     let cities = match read {
         Ok(Ok(cities)) => cities,
         Ok(Err(err)) => {
-            eprintln!("stats/daily: database read failed: {err}");
+            eprintln!(
+                "stats/daily: database read failed: {}",
+                db::describe_error(&err, &state.db_path)
+            );
             return Err(ApiError::database());
         }
         Err(err) => {
