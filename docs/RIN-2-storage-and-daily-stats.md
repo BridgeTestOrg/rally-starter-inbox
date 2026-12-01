@@ -27,7 +27,7 @@ No webhook handler and no counting code is added.
 |---|---|
 | `src/clock.rs` | `Clock::{System, Fixed}`; `from_rally_now` parses RFC 3339 and normalizes to UTC; `now_rfc3339()` always ends in `Z`. |
 | `src/config.rs` | `ServeConfig` / `DrainConfig` with `from_lookup` (testable) and `from_env`. `ConfigError` names the setting, never the value. |
-| `src/db.rs` | `connect` (busy timeout 5000 ms, WAL checked, `synchronous = FULL`, foreign keys on, no parent folders created); `init` (one `BEGIN IMMEDIATE` transaction; applies v1 below `user_version` 1, no-op at 1, error above 1); `SCHEMA_V1` with the stored-row contract as its doc comment; `INSERT_EVENT_SQL`. |
+| `src/db.rs` | `connect` (busy timeout 5000 ms, WAL checked and its pragma alone retried on an immediate `SQLITE_BUSY` within one 5000 ms budget, `synchronous = FULL`, foreign keys on, no parent folders created); `init` (one `BEGIN IMMEDIATE` transaction; applies v1 below `user_version` 1, no-op at 1, error above 1); `SCHEMA_V1` with the stored-row contract as its doc comment; `INSERT_EVENT_SQL`. |
 | `src/cities.rs` | `CITIES` (name order) and `is_known_city`. |
 | `src/error.rs` | `ApiError` → `{"error":"<code>"}` for 401/400/413/409/500 codes. |
 | `src/stats.rs` | `daily` handler and `read_daily`. |

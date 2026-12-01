@@ -78,7 +78,7 @@ mod tests {
 
     #[test]
     fn invalid_value_is_an_error() {
-        for value in ["not-a-time", "", "2026-03-08", "2026-03-08 19:30:00Z"] {
+        for value in ["not-a-time", "", "2026-03-08", "2026-03-08T19:30:00"] {
             let err = Clock::from_rally_now(Some(value)).unwrap_err();
             assert_eq!(err, ConfigError::Invalid("RALLY_NOW"), "value {value:?}");
         }

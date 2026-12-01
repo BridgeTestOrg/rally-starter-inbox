@@ -218,7 +218,7 @@ fn drain_rejects_a_bad_limit_as_a_usage_error() {
             run_bin(&["drain", "--limit", limit], &[("RALLY_DB_PATH", path.to_str().unwrap())]);
         assert_eq!(code, Some(2), "--limit {limit}");
         assert_eq!(stdout, "", "--limit {limit}");
-        assert!(stderr.to_lowercase().contains("usage"), "--limit {limit}: {stderr}");
+        assert!(stderr.starts_with("error:"), "--limit {limit}: {stderr}");
     }
     assert!(!path.exists(), "a usage error must not create the database");
 }

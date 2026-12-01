@@ -2,9 +2,9 @@
 //! statement that stores an event.
 
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use rusqlite::{Connection, OpenFlags, TransactionBehavior, ffi};
+use rusqlite::{Connection, ErrorCode, OpenFlags, TransactionBehavior, ffi};
 
 /// The schema version this build creates and understands.
 pub const SCHEMA_VERSION: i64 = 1;
@@ -65,6 +65,7 @@ CREATE TABLE IF NOT EXISTS daily_city_counts (
 pub const INSERT_EVENT_SQL: &str = "INSERT INTO events (event_id, body, event_type, city, occurred_at, received_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT(event_id) DO NOTHING";
 
 const BUSY_TIMEOUT: Duration = Duration::from_millis(5000);
+const WAL_RETRY_PAUSE: Duration = Duration::from_millis(10);
 
 /// Opens the database read-write, creating the file (but never its parent
 /// folders), and applies the settings every connection uses: a 5000 ms busy
@@ -77,7 +78,7 @@ pub fn connect(path: &Path) -> rusqlite::Result<Connection> {
             | OpenFlags::SQLITE_OPEN_NO_MUTEX,
     )?;
     conn.busy_timeout(BUSY_TIMEOUT)?;
-    let mode: String = conn.pragma_update_and_check(None, "journal_mode", "WAL", |row| row.get(0))?;
+    let mode = enable_wal(&conn)?;
     if !mode.eq_ignore_ascii_case("wal") {
         return Err(failure(format!(
             "could not enable WAL journaling (journal_mode is {mode})"
@@ -86,6 +87,33 @@ pub fn connect(path: &Path) -> rusqlite::Result<Connection> {
     conn.pragma_update(None, "synchronous", "FULL")?;
     conn.pragma_update(None, "foreign_keys", "ON")?;
     Ok(conn)
+}
+
+/// Runs `PRAGMA journal_mode = WAL` and returns the resulting mode.
+///
+/// Switching a new database to WAL can fail with an immediate `SQLITE_BUSY`
+/// when another connection is doing the same, without SQLite's busy handler
+/// waiting. Only this pragma is retried, within one 5000 ms budget that
+/// includes SQLite's own waits; the standard busy timeout is restored after.
+fn enable_wal(conn: &Connection) -> rusqlite::Result<String> {
+    let started = Instant::now();
+    loop {
+        match conn.pragma_update_and_check(None, "journal_mode", "WAL", |row| row.get(0)) {
+            Ok(mode) => {
+                conn.busy_timeout(BUSY_TIMEOUT)?;
+                return Ok(mode);
+            }
+            Err(err) if err.sqlite_error_code() == Some(ErrorCode::DatabaseBusy) => {
+                let remaining = BUSY_TIMEOUT.saturating_sub(started.elapsed());
+                if remaining < WAL_RETRY_PAUSE {
+                    return Err(err);
+                }
+                std::thread::sleep(WAL_RETRY_PAUSE);
+                conn.busy_timeout(remaining - WAL_RETRY_PAUSE)?;
+            }
+            Err(err) => return Err(err),
+        }
+    }
 }
 
 /// Creates or confirms schema v1. Runs inside one `BEGIN IMMEDIATE`
@@ -217,7 +245,7 @@ mod tests {
 
     #[test]
     fn concurrent_init_on_a_new_path_succeeds_in_both() {
-        for _ in 0..20 {
+        for _ in 0..50 {
             let (_dir, path) = fresh();
             let barrier = std::sync::Arc::new(std::sync::Barrier::new(2));
             let handles: Vec<_> = (0..2)

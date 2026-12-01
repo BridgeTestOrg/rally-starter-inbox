@@ -1,7 +1,7 @@
 //! Start-up settings for both commands.
 //!
 //! Each setting is read once when a command starts. Errors name the setting
-//! and never include its value. Neither command reads `DATABASE_URL`.
+//! and never include its value. No database URL setting is read.
 
 use std::fmt;
 use std::path::PathBuf;
