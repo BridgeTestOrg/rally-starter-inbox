@@ -1,0 +1,13 @@
+{
+  "proposal_digest": "02c8d29ef1804751c83741e09903b1e56fde12431f7c23929dfe3e5b8ee65631",
+  "gate": "approve",
+  "test_command": {
+    "commands": [
+      "cargo test --locked"
+    ]
+  },
+  "merge_token": "decline",
+  "worker_mcp_grant": [],
+  "epic_server": "none",
+  "tool_visibility": "approve"
+}
