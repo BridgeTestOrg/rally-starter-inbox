@@ -93,12 +93,5 @@ fn run_drain(limit: u32) -> ExitCode {
         );
         return ExitCode::FAILURE;
     }
-    not_implemented()
-}
-
-/// Placeholder until event processing (RIN-4) replaces it.
-fn not_implemented() -> ExitCode {
-    println!(r#"{{"error":"not_implemented"}}"#);
-    eprintln!("drain is not implemented yet");
-    ExitCode::FAILURE
+    rally_inbox::drain::run_command(&config, limit)
 }
