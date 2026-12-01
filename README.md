@@ -104,7 +104,42 @@ open prints `{"error":"database_error"}`, both exiting `1`. An invalid
 
 ## Receiving events
 
-Not implemented yet.
+```bash
+BODY='{"eventId":"evt_123","type":"booking.created","city":"Hoboken","occurredAt":"2026-03-08T23:59:30Z"}'
+SIG=$(printf '%s' "$BODY" | openssl dgst -sha256 -hmac local-webhook-secret-change-me | sed 's/^.* //')
+curl -X POST http://localhost:3000/webhooks/bookings \
+  -H "X-Rally-Signature: sha256=$SIG" --data-binary "$BODY"
+```
+
+`POST /webhooks/bookings` receives one booking event. The body is a JSON
+object of at most 16 KiB (16,384 bytes) with these fields; extra fields are
+allowed and kept:
+
+- `eventId`: a non-empty string. One event id is stored at most once.
+- `type`: a non-empty string. Any type is stored; only `booking.created` and
+  `booking.cancelled` are counted later.
+- `city`: exactly one of `Highlands Ranch`, `Hoboken`, `Santa Monica`.
+- `occurredAt`: an RFC 3339 timestamp, stored as sent.
+
+The request must carry exactly one `X-Rally-Signature: sha256=<hex>` header,
+where `<hex>` is the HMAC-SHA256 of the exact body bytes with
+`RALLY_WEBHOOK_SECRET` (upper- or lower-case hex). No `Content-Type` is
+required. Checks run in this order, and a refused request stores nothing:
+
+| Status | Body | Meaning |
+|---|---|---|
+| `202` | `{"status":"accepted"}` | New event, stored. |
+| `200` | `{"status":"duplicate"}` | This `eventId` was already stored with the same bytes; nothing changed. |
+| `413` | `{"error":"payload_too_large"}` | The body is over 16 KiB (checked first, whatever the signature). |
+| `400` | `{"error":"invalid_payload"}` | The body could not be read, or, after the signature check, is not a valid event. |
+| `401` | `{"error":"invalid_signature"}` | The signature header is missing, repeated, malformed or wrong. |
+| `409` | `{"error":"event_conflict"}` | This `eventId` was already stored with different bytes; the stored event is kept. |
+| `500` | `{"error":"database_error"}` | The event could not be stored. |
+
+An event is stored before `202` is sent. `202` and `200` both mean the event
+was delivered; neither means it has been counted yet (see `drain` below).
+Retry network failures, timeouts and `500 database_error` with backoff,
+sending the identical body bytes. Do not retry any `4xx` response unchanged.
 
 ## Processing events (drain)
 

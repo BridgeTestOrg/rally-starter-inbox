@@ -15,7 +15,7 @@ pub mod error;
 pub mod stats;
 
 // Webhook receiving (RIN-3) uncomments the next line.
-// pub mod webhooks;
+pub mod webhooks;
 
 // Event processing (RIN-4) uncomments the next line.
 pub mod drain;
@@ -47,7 +47,7 @@ pub fn app(state: AppState) -> Router {
         .route("/health", get(health))
         .route("/stats/daily", get(stats::daily))
         // Webhook receiving (RIN-3) uncomments the next line.
-        // .merge(webhooks::router())
+        .merge(webhooks::router())
         .with_state(state)
 }
 
